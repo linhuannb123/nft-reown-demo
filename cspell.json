@@ -1,0 +1,70 @@
+{
+  "import": [
+    "@cspell/dict-lorem-ipsum/cspell-ext.json"
+  ],
+  "caseSensitive": false,
+  "dictionaryDefinitions": [
+    {
+      "name": "custom-dictionary",
+      "path": "./.cspell/custom-dictionary.txt",
+      "addWords": true
+    }
+  ],
+  "ignorePaths": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/lib/**",
+    "**/docs/**",
+    "**/vendor/**",
+    "**/public/**",
+    "**/static/**",
+    "**/out/**",
+    "**/tmp/**",
+    "**/*.d.ts",
+    "**/package.json",
+    "**/*.md",
+    "**/stats.html",
+    "eslint.config.mjs",
+    ".gitignore",
+    "cspell.json",
+    "commitlint.config.js",
+    ".cspell"
+  ],
+  "words": [
+    "appkit",
+    "Avenir",
+    "Axie",
+    "axios",
+    "commitlint",
+    "curently",
+    "doption",
+    "gifsicl",
+    "gifsicle",
+    "HACOJU",
+    "heyue",
+    "hover",
+    "imgurl",
+    "INFT",
+    "IPFS",
+    "lintstagedrc",
+    "metamake",
+    "mozjpeg",
+    "nftpage",
+    "Numberish",
+    "optipng",
+    "persistedstate",
+    "pinkpurple",
+    "pngquant",
+    "reown",
+    "sellnft",
+    "shouye",
+    "Strct",
+    "Unocss",
+    "unplugin",
+    "viem",
+    "VITE",
+    "Vueuse",
+    "wagmi",
+    "warpple"
+  ]
+}
