@@ -57,12 +57,12 @@
       <div>
         <a-button
           type="primary"
-          v-if="address !== data.owner && address !== data.seller"
+          v-if="isBuy"
           @click="buyNFT(data.tokenId)">
           Buy this NFT
         </a-button>
         <p
-          v-if="address == data.owner || address == data.seller"
+          v-if="isMyNFT"
           class="text-emerald-700">
           {{ 'You are the owner of this NFT' }}
         </p>
@@ -72,17 +72,34 @@
 </template>
 
 <script setup lang="ts">
-import { BrowserProvider, Contract, formatUnits, parseUnits } from 'ethers'
+import {
+  BrowserProvider,
+  Contract,
+  Eip1193Provider,
+  formatUnits,
+  parseUnits,
+} from 'ethers'
 import Marketplace from '@/Marketplace.json'
 import axios from 'axios'
 import { onMounted, ref } from 'vue'
-import { useAccount } from '@wagmi/vue'
 import { Message } from '@arco-design/web-vue'
 import { INFTList, WALLET_ERROR, CHIAN_ID_ERROR, CONNECT_ERROR } from '@/market'
+import {
+  useAppKitAccount,
+  useAppKitNetwork,
+  useAppKitProvider,
+} from '@reown/appkit/vue'
+
 defineOptions({
   name: 'NftPage',
 })
-const { address, chainId } = useAccount()
+
+const chainInfo = useAppKitNetwork()
+const providerInfo = useAppKitProvider('eip155')
+const accountInfo = useAppKitAccount()
+const address = ref<string | undefined>(undefined)
+
+// const address = computed(() => accountInfo.value.address);
 const { success, warning, error } = Message
 
 const data = ref<INFTList>({
@@ -94,26 +111,39 @@ const data = ref<INFTList>({
   name: '',
   description: '',
 })
+const isBuy = computed(
+  () =>
+    address.value !== data.value.owner && address.value !== data.value.seller,
+)
+const isMyNFT = computed(
+  () => address.value == data.value.owner || address.value == data.value.seller,
+)
 const route = useRoute()
-
+console.log('accountInfo', accountInfo.value, isBuy.value, isMyNFT.value)
 const buyNFT = async (tokenId: number) => {
   // console.log('tokenId', tokenId)
-  if (!window.ethereum) {
+
+  if (!providerInfo.walletProvider) {
     warning(WALLET_ERROR)
     return
   }
-  if (!chainId.value || !address.value) {
+  const walletAddress = accountInfo.value.address
+  const walletChainId = chainInfo.value.chainId
+  if (!walletAddress || !walletChainId) {
     warning(CONNECT_ERROR)
     return
   }
-  if (chainId.value !== 31337) {
+  if (walletChainId !== 31337) {
     warning(CHIAN_ID_ERROR)
     return
   }
 
   try {
     const priceWei = parseUnits(data.value.price.toString(), 'ether')
-    const provider = new BrowserProvider(window.ethereum)
+    const provider = new BrowserProvider(
+      providerInfo.walletProvider as Eip1193Provider,
+    )
+
     const signer = await provider.getSigner()
     const contract = new Contract(
       Marketplace.address,
@@ -125,6 +155,8 @@ const buyNFT = async (tokenId: number) => {
     })
     await transaction.wait()
     success('You successfully bought the NFT!')
+    await getNFTData(tokenId)
+    // 手动同步accountInfo
   } catch (e: any) {
     // 详细的错误处理
     if (e.message.includes('Network Error')) {
@@ -132,29 +164,44 @@ const buyNFT = async (tokenId: number) => {
     } else if (e.message.includes('execution reverted')) {
       error('合约调用getAllNFTs方法失败，请联系管理员')
     } else {
-      console.log('error', error)
-      error('购买NFT失败：', +e?.message)
+      console.log('error', e)
+      error('购买NFT失败：', e?.message)
     }
   }
 }
 
 const getNFTData = async (tokenId: number) => {
-  if (!window.ethereum) {
+  data.value = {
+    price: 0,
+    tokenId: 0,
+    seller: '',
+    owner: '',
+    image: '',
+    name: '',
+    description: '',
+  }
+  if (!providerInfo.walletProvider) {
     warning(WALLET_ERROR)
     return
   }
-  if (!chainId.value || !address.value) {
+  const walletAddress = accountInfo.value.address
+  const walletChainId = chainInfo.value.chainId
+  if (!walletAddress || !walletChainId) {
     warning(CONNECT_ERROR)
     return
   }
-  if (chainId.value !== 31337) {
+  if (walletChainId !== 31337) {
     warning(CHIAN_ID_ERROR)
     return
   }
 
   try {
-    const provider = new BrowserProvider(window.ethereum)
+    const provider = new BrowserProvider(
+      providerInfo.walletProvider as Eip1193Provider,
+    )
+
     const signer = await provider.getSigner()
+    address.value = await signer.getAddress()
     // console.log(currAddress.value)
     const contract = new Contract(
       Marketplace.address,
@@ -174,7 +221,7 @@ const getNFTData = async (tokenId: number) => {
       name: tokenJSON.data.name,
       description: tokenJSON.data.description,
     }
-    // console.log(items, 'items')
+    console.log(items, 'items')
     data.value = items as INFTList
   } catch (e: any) {
     // 详细的错误处理
@@ -183,7 +230,7 @@ const getNFTData = async (tokenId: number) => {
     } else if (e.message.includes('execution reverted')) {
       error('合约调用getAllNFTs方法失败，请联系管理员')
     } else {
-      error('NFT失败：', +e.message)
+      error('NFT失败：', e?.message)
     }
   }
 }

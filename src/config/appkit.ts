@@ -4,8 +4,9 @@ import {
   base,
   type AppKitNetwork,
 } from '@reown/appkit/networks'
-import { createAppKit } from '@reown/appkit/react'
-import { WagmiAdapter } from '@reown/appkit-adapter-wagmi'
+import { type AppKit, createAppKit } from '@reown/appkit/vue'
+import { EthersAdapter } from '@reown/appkit-adapter-ethers'
+import { useAuthOutStore } from '@/store/modules/auth'
 
 export const projectId =
   import.meta.env.VITE_PROJECT_ID || 'b56e18d47c72ab683b10814fe9495694' // this is a public projectId only to use on localhost
@@ -200,6 +201,8 @@ export const bscMainNetwork: AppKitNetwork = {
 //         testnet: true,
 //     },
 // ];
+// 全局单例存储AppKit实例
+let appkitInstance: AppKit | null = null
 
 export const networks: [AppKitNetwork, ...AppKitNetwork[]] = [
   mainnet,
@@ -210,14 +213,13 @@ export const networks: [AppKitNetwork, ...AppKitNetwork[]] = [
   bscMainNetwork,
   sepoliaNetwork,
 ]
+const ethersAdapter = new EthersAdapter()
 
-export const wagmiAdapter = new WagmiAdapter({
-  networks,
-  projectId,
-})
-export const defaultAppkit = () => {
-  return createAppKit({
-    adapters: [wagmiAdapter],
+// 初始化纯Appkit
+export async function initReownAppKit(): Promise<AppKit> {
+  if (appkitInstance) return appkitInstance
+  appkitInstance = createAppKit({
+    adapters: [ethersAdapter],
     projectId: projectId,
     defaultNetwork: localhostNetwork,
     // 使用 networks 数组（必需属性）
@@ -236,6 +238,7 @@ export const defaultAppkit = () => {
       url: 'http://localhost:3001', // 使用动态 URL
       icons: ['https://avatars.githubusercontent.com/u/179229932?s=200&v=4'],
     },
+
     themeVariables: {
       '--w3m-accent': '#000000',
     },
@@ -250,4 +253,18 @@ export const defaultAppkit = () => {
 
     debug: true, //启用或禁用 AppKit 中的调试模式
   })
+  // 监听Appkit的变化状态
+  appkitInstance.subscribeEvents((newState: any) => {
+    const authStore = useAuthOutStore()
+    authStore.setAuth(newState.address)
+    authStore.setChain(newState.chainId)
+    authStore.setStatus(newState.status)
+  })
+
+  return appkitInstance
+}
+
+// 获取全局AppKit实例
+export function getReownAppkit(): AppKit | null {
+  return appkitInstance
 }

@@ -19,8 +19,8 @@
             <img
               src="./full_logo.png"
               alt="NFT Marketplace"
-              width="120"
-              height="120"
+              :width="logoInfo.width"
+              :height="logoInfo.height"
               class="inline-block -mt-2" />
             <div class="inline-block font-bold text-xl ml-2">
               NFT Marketplace
@@ -37,17 +37,53 @@
           :xxl="6">
           <ul class="flex font-[500] text-xl">
             <li
-              class="hover:pb-0 p-2"
+              class="hover:pb-0 p-2 relative transition-all duration-200"
               v-for="(menu, index) in filteredRoutes"
               :key="menu.path"
               :class="{
-                'hover:border-b-2': pathname !== menu.path,
-                'border-b-2': pathname == menu.path,
+                'hover:border-b-2 hover:border-purple-400':
+                  pathname !== menu.path,
+                'border-b-2 border-purple-400': pathname == menu.path,
                 'mr-4': index !== filteredRoutes.length - 1,
               }">
-              <router-link :to="menu.path">
-                {{ menu.meta.title }}
+              <router-link
+                :to="menu.path"
+                class="transition-colors duration-200 hover:text-purple-300">
+                {{ menu?.meta?.title }}
               </router-link>
+
+              <!-- 下拉菜单：渐变背景+阴影优化 -->
+              <ul
+                v-if="menu.children && menu.children.length > 0"
+                class="absolute top-full left-0 mt-1 bg-gradient-to-br from-purple-900/95 to-indigo-900/95 text-white p-2 rounded-lg shadow-lg shadow-purple-500/30 min-w-[120px] transition-opacity duration-300">
+                <!-- 子路由项：hover动效+选中态 -->
+                <li
+                  v-for="child in menu.children"
+                  :key="child.name"
+                  class="p-2 rounded my-1 transition-all duration-200 hover:bg-purple-700/50 hover:translate-x-1">
+                  <router-link
+                    :to="
+                      child.path === ''
+                        ? menu.path
+                        : `${menu.path}/${child.path}`
+                    "
+                    class="block w-full"
+                    :class="{
+                      'font-bold text-purple-300':
+                        pathname ===
+                        (child.path === ''
+                          ? menu.path
+                          : `${menu.path}/${child.path}`),
+                      'text-white':
+                        pathname !==
+                        (child.path === ''
+                          ? menu.path
+                          : `${menu.path}/${child.path}`),
+                    }">
+                    {{ child?.meta?.title }}
+                  </router-link>
+                </li>
+              </ul>
             </li>
           </ul>
           <div class="flex justify-end items-end">
@@ -55,7 +91,7 @@
               type="primary"
               @click="connectWebsite"
               size="large">
-              {{ status === 'connected' ? 'Connected' : 'Connect Wallet' }}
+              {{ connectedText ?? 'Connect Wallet' }}
             </a-button>
           </div>
         </a-col>
@@ -69,37 +105,56 @@
 
 <script lang="ts" setup>
 import { routeState } from '@/router'
-import { useRoute } from 'vue-router'
-import { computed, watch } from 'vue'
-import { formatAddress } from '@/market'
-import { useAccount } from '@wagmi/vue'
-import useModalStore from '@/store/modal'
+import { useAppKit, useAppKitAccount } from '@reown/appkit/vue'
+
+import { RouteRecordRaw, useRoute } from 'vue-router'
+import { formatAddress, formatUserAddress } from '@/market'
 
 defineOptions({
   name: 'Header',
 })
 
-const modalStore = useModalStore()
 const route = useRoute()
 const filteredRoutes = computed(() =>
-  routeState.visibleRoutes.value.filter((v) => !v.path.includes('tokenId')),
+  routeState.allRoutes.value.filter(
+    (v: RouteRecordRaw) => !v.path.includes(':'),
+  ),
 )
-// const filteredRoutes = computed(() => routeState.visibleRoutes.value);
+const logoInfo = reactive({
+  height: 120,
+  width: 120,
+})
+
 const pathname = computed(() => route.path)
+const appkitInfo = useAppKit()
+const accountInfo = useAppKitAccount()
+// 访问Ref类型的value属性，并使用所有变量
 
 // console.log(pathname)
 // const btnBg = ref<string>('rgb(34, 197, 94)')
 // const hoverBg = ref<string>('rgb(29, 78, 216)')
 // 修改网络id  localhost 0x7a69 bscTest  0x61
-// const usedChainId = ref<string>('0x7a69')
-const { chainId, address, status } = useAccount()
-console.log('chainId', chainId.value, address.value, status.value)
 
 // connecting disconnected
 // 连接状态
-// const connected = computed(() => status.value === 'connecting')
+const connectedText = computed(() => {
+  return accountInfo.value?.address
+    ? formatUserAddress(accountInfo.value?.address)
+    : 'Connect Wallet'
+})
 // console.log('connected',connected.value)
-const addressText = computed(() => formatAddress(address.value || ''))
+// const addressText = computed(() => formatAddress(address.value || ''))
+const addressText = computed(() => {
+  return formatAddress(accountInfo.value?.address || '')
+})
+// 连接钱包
+const connectWebsite = async () => {
+  await nextTick()
+  if (appkitInfo) {
+    appkitInfo.open()
+  }
+}
+
 // 切换按钮样式
 // const updateButton = (bool: boolean) => {
 //   if (bool) {
@@ -112,28 +167,6 @@ const addressText = computed(() => formatAddress(address.value || ''))
 //     hoverBg.value = 'rgb(29, 78, 216)'
 //   }
 // }
-
-// const { open } = useAppKit();
-// 连接钱包
-const connectWebsite = async () => {
-  if (status.value == 'connected') {
-    console.log('status', status.value)
-    modalStore.openUserLogin()
-  } else {
-    modalStore.openModal()
-  }
-}
-
-watch(
-  () => address.value,
-  () => {
-    console.log('value', address.value)
-  },
-  {
-    // deep: true,
-    immediate: true,
-  },
-)
 </script>
 <style scoped lang="scss">
 :deep(.arco-btn-primary[type='button']) {
@@ -145,6 +178,19 @@ watch(
   &:hover {
     background: rgb(29 78 216);
   }
+}
+
+// 下拉菜单显示/隐藏的过渡优化
+:deep(ul > li > ul) {
+  opacity: 0;
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s ease;
+  transform: translateY(8px);
+}
+:deep(ul > li:hover > ul) {
+  opacity: 1;
+  transform: translateY(0);
 }
 .app-logo {
   // pointer-events: none;

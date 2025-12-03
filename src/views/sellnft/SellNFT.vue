@@ -104,18 +104,39 @@ import axios from 'axios'
 import FormData from 'form-data'
 import { isStrctEmptyStr } from '@/market'
 import { NFTFrom, uploadJSONToIPFS } from '@/pinata'
-import { BrowserProvider, Contract, parseUnits, toBeHex } from 'ethers'
-import { reactive, ref } from 'vue'
+import {
+  BrowserProvider,
+  Contract,
+  parseUnits,
+  toBeHex,
+  Eip1193Provider,
+} from 'ethers'
+import { reactive, ref, computed } from 'vue'
 import Marketplace from '@/Marketplace.json'
-import { useAccount } from '@wagmi/vue'
+
 import { WALLET_ERROR, CHIAN_ID_ERROR, CONNECT_ERROR } from '@/market'
 import { Message } from '@arco-design/web-vue'
+import { useAuthOutStore } from '@/store/modules/auth'
+import {
+  useAppKitAccount,
+  useAppKitNetwork,
+  useAppKitProvider,
+} from '@reown/appkit/vue'
 
 // $refs.formRef.resetFields()
 defineOptions({
   name: 'ListMyNFT',
 })
-const { address, chainId } = useAccount()
+const authStore = useAuthOutStore()
+
+const address = computed(() => authStore.$state.currentAccount)
+
+const accountInfo = useAppKitAccount()
+const chainInfo = useAppKitNetwork()
+console.log('sds', address, authStore.chainId)
+
+const providerInfo = useAppKitProvider('eip155')
+
 const { success, warning, error } = Message
 
 // 上传进度0-100
@@ -274,15 +295,15 @@ const listNFT = async (e: Event) => {
   if (validateResult) {
     return
   }
-  if (!window.ethereum) {
+  if (!providerInfo.walletProvider) {
     warning(WALLET_ERROR)
     return
   }
-  if (!chainId.value || !address.value) {
+  if (!accountInfo.value['address'] || !chainInfo.value['chainId']) {
     warning(CONNECT_ERROR)
     return
   }
-  if (chainId.value !== 31337) {
+  if (chainInfo.value['chainId'] !== 31337) {
     warning(CHIAN_ID_ERROR)
     return
   }
@@ -300,7 +321,9 @@ const listNFT = async (e: Event) => {
     // const priceWei = formatUnits(form.price, "ether");
     const priceWei = parseUnits(form.price.toString(), 'ether')
     const priceHex = toBeHex(priceWei)
-    const provider = new BrowserProvider(window.ethereum)
+    const provider = new BrowserProvider(
+      providerInfo.walletProvider as Eip1193Provider,
+    )
     const signer = await provider.getSigner()
     const contract = new Contract(
       Marketplace.address,

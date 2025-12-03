@@ -27,7 +27,7 @@ const config = defineConfig(({ command, mode }: ConfigEnv): any => {
     base: "/",
     plugins: [...createVitePlugins(viteEnv, isBuild)],
     optimizeDeps: {
-      include: ['vue', 'vue-router', 'pinia', 'axios', 'ethers', '@arco-design/web-vue', '@wagmi/vue', '@tanstack/vue-query'],
+      include: ['vue', 'vue-router', 'pinia', 'axios', 'ethers', '@arco-design/web-vue','@wagmi/vue', '@tanstack/vue-query'],
       exclude: ['basic-HACOJU3R'],// 替换为实际有问题的依赖名，可从警告路径中分析
     },
     resolve: {

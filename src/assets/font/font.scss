@@ -1,13 +1,10 @@
 @font-face {
-  font-family: iconfont;
-
-  /* Project id  */
-  src: url('/KHTeka-Medium.woff2') format('woff2');
+  font-family: KHTeka;
+  font-weight: 500;
+  src: url('https://fonts.reown.com/KHTeka-Medium.woff2') format('woff2');
 }
-.iconfont {
-  font-family: iconfont !important;
-  font-size: 16px;
-  font-style: normal;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+
+/* 确保页面元素使用了该字体 */
+.some-element {
+  font-family: KHTeka, sans-serif;
 }

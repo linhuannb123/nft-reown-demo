@@ -94,12 +94,11 @@
 </template>
 
 <script setup lang="ts">
-import { BrowserProvider, Contract, formatUnits } from 'ethers'
+import { BrowserProvider, Contract, Eip1193Provider, formatUnits } from 'ethers'
 import NftTitle from '@/components/NftTitle.vue'
 import Marketplace from '@/Marketplace.json'
 import axios from 'axios'
 import { Message } from '@arco-design/web-vue'
-import { useAccount } from '@wagmi/vue'
 import {
   INFTList,
   sumPriceArray,
@@ -107,36 +106,47 @@ import {
   CHIAN_ID_ERROR,
   CONNECT_ERROR,
 } from '@/market'
-import { ref, computed, watch } from 'vue'
+import {
+  useAppKitAccount,
+  useAppKitNetwork,
+  useAppKitProvider,
+} from '@reown/appkit/vue'
+import { useDebounceFn, UseDebounceFnReturn } from '@vueuse/core' // 导入类型
+
 defineOptions({
   name: 'Profile',
 })
-const { address, chainId } = useAccount()
+const accountInfo = useAppKitAccount()
+const chainInfo = useAppKitNetwork()
+const providerInfo = useAppKitProvider('eip155')
 const { success, warning, error } = Message
 
-const currAddress = computed(() => address.value || '0x')
+const currAddress = computed(() => accountInfo.value['address'] || '0x')
 const nftTotalPrice = ref<number>(0)
 const data = ref<INFTList[]>([])
 const getList = async () => {
   nftTotalPrice.value = 0
   data.value = []
-  if (!window.ethereum) {
+  if (!providerInfo.walletProvider) {
     warning(WALLET_ERROR)
     return
   }
-  if (!chainId.value || !address.value) {
+  const walletAddress = accountInfo.value.address
+  const walletChainId = chainInfo.value.chainId
+  if (!walletAddress || !walletChainId) {
     warning(CONNECT_ERROR)
     return
   }
-  if (chainId.value !== 31337) {
+  if (walletChainId !== 31337) {
     warning(CHIAN_ID_ERROR)
     return
   }
-
   let sumPrice = 0
   const numberArr: number[] = []
   try {
-    const provider = new BrowserProvider(window.ethereum)
+    const provider = new BrowserProvider(
+      providerInfo.walletProvider as Eip1193Provider,
+    )
     const signer = await provider.getSigner()
 
     const contract = new Contract(
@@ -180,30 +190,32 @@ const getList = async () => {
     }
   }
 }
+// 关键1：显式声明防抖函数的类型
+const debouncedHandle: UseDebounceFnReturn<() => Promise<void>> = useDebounceFn(
+  async () => {
+    const walletAddress = accountInfo.value.address
+    const walletChainId = chainInfo.value.chainId
 
-watch(
-  () => [chainId.value, address.value],
-  async (newValue) => {
-    const [newChainId, newAddress] = newValue
-    // 未连接/连接无效；提示清空数据，不执行后续逻辑
-    if (!newChainId || !newAddress) {
-      data.value = []
-      warning(CONNECT_ERROR)
-      return
-    }
-
-    // 链ID非法，提示并清空数据
-    if (newChainId !== 31337) {
+    if (walletAddress && walletChainId && walletChainId !== 31337) {
       data.value = []
       warning(CHIAN_ID_ERROR)
       return
     }
-    console.log('状态变化，重新获取 NFT 数据')
+    if (!walletAddress || !walletChainId) {
+      data.value = []
+      warning(WALLET_ERROR)
+      return
+    }
     await getList()
   },
-  {
-    // deep: true,  // 如果监听的是对象，需要 deep: true，但这里是基本类型，不需要
-    immediate: true, // 组件挂载后立即执行一次
-  },
+  150,
+)
+// 关键2：提取防抖的执行方法（不是整个对象）
+const handleStableChange = debouncedHandle
+// 监听变化（调用防抖后的执行方法）
+watch(
+  [() => accountInfo.value, () => chainInfo.value],
+  () => handleStableChange(), // 调用 execute 方法
+  { deep: true, immediate: true },
 )
 </script>

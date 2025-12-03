@@ -24,58 +24,64 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import { useAccount } from '@wagmi/vue'
 import Marketplace from '@/Marketplace.json'
-import { BrowserProvider, Contract, formatUnits } from 'ethers'
+import { BrowserProvider, Contract, formatUnits, Eip1193Provider } from 'ethers'
 import axios from 'axios'
 import { INFTList, WALLET_ERROR, CHIAN_ID_ERROR, CONNECT_ERROR } from '@/market'
 import { Message } from '@arco-design/web-vue'
+import {
+  useAppKitAccount,
+  useAppKitNetwork,
+  useAppKitProvider,
+} from '@reown/appkit/vue'
+import { useDebounceFn, UseDebounceFnReturn } from '@vueuse/core' // 导入类型
 
 defineOptions({
   name: 'Marketplace',
 })
+
+// 状态定义
 const data = ref<INFTList[]>([])
-
-const { address, chainId } = useAccount()
-const { success, warning, error } = Message
 const loading = ref<boolean>(false)
-const getAllNFTs = async () => {
-  // 1.状态重置：清空旧数据
-  data.value = []
-  // 在函数开头增加一个守卫，防止不必要的执行
-  if (loading.value) {
-    return
-  }
+const accountInfo = useAppKitAccount()
+const chainInfo = useAppKitNetwork()
+const providerInfo = useAppKitProvider('eip155')
+const { success, warning, error } = Message
 
-  if (!window.ethereum) {
+// 获取NFT列表核心函数
+const getAllNFTs = async () => {
+  data.value = []
+  if (loading.value) return
+
+  if (!providerInfo.walletProvider) {
     warning(WALLET_ERROR)
     return
   }
-  if (!chainId.value || !address.value) {
+  const walletAddress = accountInfo.value.address
+  const walletChainId = chainInfo.value.chainId
+  if (!walletAddress || !walletChainId) {
     warning(CONNECT_ERROR)
     return
   }
-  if (chainId.value !== 31337) {
+  if (walletChainId !== 31337) {
     warning(CHIAN_ID_ERROR)
     return
   }
+
   try {
     loading.value = true
-    const provider = new BrowserProvider(window.ethereum)
-    const signer = await provider.getSigner()
-    const contract = new Contract(
-      Marketplace.address,
-      Marketplace.abi,
-      await signer,
+    const provider = new BrowserProvider(
+      providerInfo.walletProvider as Eip1193Provider,
     )
+    const signer = await provider.getSigner()
+    const contract = new Contract(Marketplace.address, Marketplace.abi, signer)
+
     const transaction = await contract.getAllNFTs()
     const items = await Promise.all(
       transaction.map(async (i: any[]) => {
         const tokenURI = await contract.tokenURI(i[0])
         const pinataJson = await axios.get(tokenURI)
-
-        const item = {
+        return {
           price: formatUnits(i[3], 'ether'),
           tokenId: Number(i[0]),
           seller: i[2],
@@ -84,52 +90,56 @@ const getAllNFTs = async () => {
           name: pinataJson.data.name,
           description: pinataJson.data.description,
         }
-        return item
       }),
     )
+
     data.value = items
-    // console.log('transaction', items)
     success(`成功加载 ${items.length} 个 NFT 数据`)
-    loading.value = false
   } catch (e: any) {
-    // 详细的错误处理
     if (e.message.includes('Network Error')) {
       error('网络请求失败，请检查网络连接')
     } else if (e.message.includes('execution reverted')) {
-      error('合约调用getAllNFTs方法失败，请联系管理员')
+      error('合约调用失败，请联系管理员')
     } else {
-      error('加载 NFT 数据失败：' + e.message)
+      error(`加载 NFT 数据失败：${e.message}`)
     }
   } finally {
     loading.value = false
   }
 }
-watch(
-  () => [chainId.value, address.value],
-  async (newValue) => {
-    const [newChainId, newAddress] = newValue
-    // 未连接/连接无效；提示清空数据，不执行后续逻辑
-    if (!newChainId || !newAddress) {
-      data.value = []
-      warning(CONNECT_ERROR)
-      return
-    }
 
-    // 链ID非法，提示并清空数据
-    if (newChainId !== 31337) {
+// 关键1：显式声明防抖函数的类型
+const debouncedHandle: UseDebounceFnReturn<() => Promise<void>> = useDebounceFn(
+  async () => {
+    const walletAddress = accountInfo.value.address
+    const walletChainId = chainInfo.value.chainId
+
+    if (walletAddress && walletChainId && walletChainId !== 31337) {
       data.value = []
       warning(CHIAN_ID_ERROR)
       return
     }
-    console.log('状态变化，重新获取 NFT 数据')
+    if (!walletAddress || !walletChainId) {
+      data.value = []
+      warning(WALLET_ERROR)
+      return
+    }
     await getAllNFTs()
   },
-  {
-    // deep: true,  // 如果监听的是对象，需要 deep: true，但这里是基本类型，不需要
-    immediate: true, // 组件挂载后立即执行一次
-  },
+  150,
+)
+
+// 关键2：提取防抖的执行方法（不是整个对象）
+const handleStableChange = debouncedHandle
+
+// 监听变化（调用防抖后的执行方法）
+watch(
+  [() => accountInfo.value, () => chainInfo.value],
+  () => handleStableChange(), // 调用 execute 方法
+  { deep: true, immediate: true },
 )
 </script>
+
 <style scoped lang="scss">
 :deep(.arco-link) {
   &:hover {

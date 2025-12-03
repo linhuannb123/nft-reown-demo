@@ -135,7 +135,9 @@ export const isStrctEmptyStr = (str: string | null) => {
   return str == null || str.trim() === ''
 }
 export const formatAddress = (addr: string): string => {
-  if (addr === '') return 'Not Connected. Please login to view NFT'
+  // debugger;
+  console.log('addr', addr)
+  if (addr == '' || !addr) return 'Not Connected. Please login to view NFT'
   const address = addr.toLowerCase()
   const hasPrefix = address.startsWith('0x')
   const addressWithoutPrefix = hasPrefix ? address.slice(2) : address
@@ -145,7 +147,7 @@ export const formatAddress = (addr: string): string => {
 }
 
 export const formatUserAddress = (addr: string): string => {
-  if (addr === '') return ''
+  if (addr == '' || !addr) return ''
   const address = addr.toLowerCase()
   const hasPrefix = address.startsWith('0x')
   const addressWithoutPrefix = hasPrefix ? address.slice(2) : address

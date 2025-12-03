@@ -4,36 +4,16 @@
 
     <main class="w-full">
       <router-view />
-      <Connect
-        v-if="isOpen"
-        :digVisible="isOpen"
-        @update:cancel="closeModel" />
-
-      <UserWallet
-        v-if="isConnected"
-        :digVisible="isConnected"
-        @update:cancel="closeUserModel" />
     </main>
   </div>
 </template>
 <script setup lang="ts">
-import useModalStore from '@/store/modal'
 import Header from '@/components/Header.vue'
-import Connect from '@/components/ConnectWallet.vue'
-import UserWallet from './components/UserWallet.vue'
-import { onMounted, computed } from 'vue'
+
 defineOptions({
   name: 'App',
 })
-const modelStore = useModalStore()
-const isOpen = computed(() => modelStore.isOpen)
-const isConnected = computed(() => modelStore.isConnected)
-const closeModel = () => {
-  modelStore.closeModal()
-}
-const closeUserModel = () => {
-  modelStore.closeUserLogin()
-}
+
 onMounted(() => {
   console.log('App 组件挂载完成')
 })
